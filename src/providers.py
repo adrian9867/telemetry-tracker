@@ -2,7 +2,7 @@ import psutil
 import win32api
 import win32gui
 import win32process
-
+import ctypes
 
 def foreground_process() -> str | None:
     try:
@@ -25,6 +25,16 @@ def idle_seconds() -> float:
     except Exception:
         return 0.0
 
+def is_locked():
+    try:
+        DESKTOP_SWITCHDESKTOP = 0x0100
+        hdesk = ctypes.windll.user32.OpenInputDesktop(0, False, DESKTOP_SWITCHDESKTOP)
+        if not hdesk:
+            return True
+        ctypes.windll.user32.CloseDesktop(hdesk)
+        return False
+    except Exception:
+        return False
 
 if __name__ == "__main__":
     import time
