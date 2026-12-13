@@ -36,6 +36,13 @@ def is_locked():
     except Exception:
         return False
 
+def acquire_single_instance(name="Local\\telemetry_tracker"):
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateMutexW.restype = ctypes.c_void_p
+    handle = kernel32.CreateMutexW(None, False, name)
+    already_running = ctypes.get_last_error() == 183
+    return handle, already_running
+
 if __name__ == "__main__":
     import time
 

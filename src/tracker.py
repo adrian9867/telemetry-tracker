@@ -5,7 +5,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from src import db
-from src.providers import foreground_process, idle_seconds, is_locked
+from src.providers import acquire_single_instance, foreground_process, idle_seconds, is_locked
 
 POLL_SECONDS = 1
 HEARTBEAT_SECONDS = 60
@@ -57,7 +57,11 @@ def flush(con, pending):
 def main():
     setup_logging()
     log.info("tracker starting")
-
+    handle, already_running = acquire_single_instance()
+    if already_running:
+        log.warning("another tracker is already running, exiting")
+        return
+    
     con = db.connect()
     db.init(con)
 
