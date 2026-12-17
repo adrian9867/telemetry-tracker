@@ -19,6 +19,24 @@ MIGRATIONS = [
     [
         "ALTER TABLE switches ADD COLUMN tracker_version TEXT NOT NULL DEFAULT 'v0.1'",
     ],
+    [   # migration 2: participant info + daily check-ins
+        """CREATE TABLE meta (
+            key   TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        ) STRICT""",
+        """CREATE TABLE checkins (
+            id          INTEGER PRIMARY KEY,
+            kind        TEXT NOT NULL CHECK (kind IN ('morning', 'evening')),
+            for_date    TEXT NOT NULL,
+            answered_at REAL NOT NULL CHECK (answered_at > 0),
+            late        INTEGER NOT NULL DEFAULT 0 CHECK (late IN (0, 1)),
+            sleepiness  INTEGER CHECK (sleepiness BETWEEN 0 AND 10),
+            sleep_hours REAL    CHECK (sleep_hours BETWEEN 0 AND 24),
+            awakenings  INTEGER CHECK (awakenings >= 0),
+            fatigue     INTEGER CHECK (fatigue BETWEEN 0 AND 10),
+            UNIQUE (kind, for_date)
+        ) STRICT""",
+    ],
 ]
 
 
