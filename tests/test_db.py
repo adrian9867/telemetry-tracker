@@ -95,7 +95,13 @@ def insert_checkin(con, **changes):
     [
         {"kind": "noon"},
         {"answered_at": 0},
-        {"sleepiness": 11},
+        {"sleepiness": 0},
+        {"sleepiness": 10},
+        {"fatigue": 0},
+        {"fatigue": 8},
+        {"workload": 0},
+        {"workload": 6},
+        {"meetings": -1},
         {"sleep_hours": 25},
         {"awakenings": -1},
         {"late": 2},
@@ -106,6 +112,21 @@ def test_checkins_rejects_bad_values(change):
     with pytest.raises(sqlite3.IntegrityError):
         insert_checkin(con, **change)
 
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"sleepiness": 1},
+        {"sleepiness": 9},
+        {"fatigue": 1},
+        {"fatigue": 7},
+        {"workload": 1},
+        {"workload": 5},
+        {"meetings": 0},
+    ],
+)
+def test_checkins_accepts_scale_limits(change):
+    con = fresh_database()
+    insert_checkin(con, **change)
 
 def test_checkins_rejects_duplicate_kind_and_date():
     con = fresh_database()
