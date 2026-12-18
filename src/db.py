@@ -54,6 +54,11 @@ MIGRATIONS = [
             UNIQUE (kind, for_date)
         ) STRICT""",
     ],
+    [   # migration 4: meeting hours replace the meeting count
+        "ALTER TABLE checkins ADD COLUMN meeting_hours REAL "
+        "CHECK (meeting_hours BETWEEN 0 AND 12)",
+        "ALTER TABLE checkins DROP COLUMN meetings",
+    ],
 ]
 
 

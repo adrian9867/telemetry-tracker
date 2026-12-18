@@ -11,7 +11,7 @@ TABLES = {
     "checkins": [
         "kind", "for_date", "answered_at", "late",
         "sleep_hours", "awakenings", "sleepiness", "fatigue",
-        "meetings", "workload",
+        "meeting_hours", "workload",
     ],
 }
 

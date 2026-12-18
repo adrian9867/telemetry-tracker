@@ -101,7 +101,8 @@ def insert_checkin(con, **changes):
         {"fatigue": 8},
         {"workload": 0},
         {"workload": 6},
-        {"meetings": -1},
+        {"meeting_hours": -1},
+        {"meeting_hours": 13},
         {"sleep_hours": 25},
         {"awakenings": -1},
         {"late": 2},
@@ -121,7 +122,8 @@ def test_checkins_rejects_bad_values(change):
         {"fatigue": 7},
         {"workload": 1},
         {"workload": 5},
-        {"meetings": 0},
+        {"meeting_hours": 0},
+        {"meeting_hours": 12},
     ],
 )
 def test_checkins_accepts_scale_limits(change):
