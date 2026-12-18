@@ -1,12 +1,9 @@
 import sys
 import time
 import tkinter as tk
-from datetime import datetime, timedelta, timezone
 
 from src import db
-from src.checkins import answered_pairs, save_checkin
-from src.schedule import WORK_DAY_START_HOUR, due_checkins
-
+from src.checkins import pending, save_checkin
 KSS = {
     1: "Extremely alert", 2: "Very alert", 3: "Alert", 4: "Rather alert",
     5: "Neither alert nor sleepy", 6: "Some signs of sleepiness",
@@ -161,16 +158,6 @@ def ask(kind, for_date, late):
     return result["answers"]
 
 
-def get_meta(con, key, default):
-    row = con.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
-    return row["value"] if row else default
-
-
-def set_meta(con, key, value):
-    con.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, value))
-    con.commit()
-
-
 def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--demo":
         print(ask(sys.argv[2], "demo", 0))
@@ -178,15 +165,7 @@ def main():
 
     con = db.connect()
     db.init(con)
-    offset = int(get_meta(con, "tz_offset_min", "330"))
-    now = time.time()
-    if get_meta(con, "install_date", None) is None:
-        local = datetime.fromtimestamp(now, timezone(timedelta(minutes=offset)))
-        first_day = (local - timedelta(hours=WORK_DAY_START_HOUR)).date()
-        set_meta(con, "install_date", first_day.isoformat())
-    since = get_meta(con, "install_date", "")
-
-    for kind, for_date, late in due_checkins(now, offset, answered_pairs(con), since):
+    for kind, for_date, late in pending(con, time.time()):
         answers = ask(kind, for_date, late)
         if answers is None:
             break

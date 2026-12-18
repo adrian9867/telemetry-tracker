@@ -1,10 +1,15 @@
 import logging
 import sqlite3
 import time
+from datetime import datetime, timedelta, timezone
+
+from src.schedule import WORK_DAY_START_HOUR, due_checkins
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from src import db
+from src.checkins import pending
+from src.launcher import launch_popup, should_check
 from src.providers import (
     acquire_single_instance,
     foreground_process,
@@ -103,9 +108,12 @@ def main():
     con = db.connect()
     db.init(con)
 
-    pending = []
+    pending_rows = []
     machine = StateMachine(time.time())
     last_heartbeat = 0.0
+    popup = None
+    last_closed = None
+    last_check = time.time()
 
     try:
         while True:
@@ -114,8 +122,8 @@ def main():
             rows = machine.step(
                 now, foreground_process(), idle_seconds(), is_locked()
             )
-            pending.extend(rows)
-            flush(con, pending)
+            pending_rows.extend(rows)
+            flush(con, pending_rows)
 
             if now - last_heartbeat >= HEARTBEAT_SECONDS:
                 try:
@@ -127,6 +135,22 @@ def main():
                 except sqlite3.Error:
                     log.exception("heartbeat write failed")
 
+            if popup is not None and popup.poll() is not None:
+                popup = None
+                last_closed = now
+
+            state = machine.last_state
+            active = state is not None and not state.startswith("__")
+            if should_check(now, last_check, popup is not None, last_closed, active):
+                last_check = now
+                try:
+                    if pending(con, now):
+                        popup = launch_popup()
+                        if popup is None:
+                            last_closed = now
+                except Exception:
+                    log.exception("check-in check failed")
+
             time.sleep(POLL_SECONDS)
     except KeyboardInterrupt:
         log.info("stopped by Ctrl+C")
@@ -134,10 +158,28 @@ def main():
         log.exception("tracker crashed")
         raise
     finally:
-        flush(con, pending)
+        flush(con, pending_rows)
         con.close()
         log.info("tracker stopped")
 
-
 if __name__ == "__main__":
     main()
+
+def get_meta(con, key, default):
+    row = con.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+    return row["value"] if row else default
+
+
+def set_meta(con, key, value):
+    con.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, value))
+    con.commit()
+
+
+def pending(con, now):
+    offset = int(get_meta(con, "tz_offset_min", "330"))
+    if get_meta(con, "install_date", None) is None:
+        local = datetime.fromtimestamp(now, timezone(timedelta(minutes=offset)))
+        first_day = (local - timedelta(hours=WORK_DAY_START_HOUR)).date()
+        set_meta(con, "install_date", first_day.isoformat())
+    since = get_meta(con, "install_date", "")
+    return due_checkins(now, offset, answered_pairs(con), since)
